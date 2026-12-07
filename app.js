@@ -1,0 +1,380 @@
+const storageKey = "statcounter.v1";
+const initialState = { active: null, games: [], lastPlayer: "", misses: true };
+const actions = [
+  { id: "ft", name: "Freiwurf", short: "+1", points: 1, type: "hit" },
+  { id: "two", name: "Zweier", short: "+2", points: 2, type: "hit", court: true },
+  { id: "three", name: "Dreier", short: "+3", points: 3, type: "hit", court: true },
+  { id: "ft-miss", name: "Freiwurf", short: "Daneben", type: "miss" },
+  { id: "two-miss", name: "Zweier", short: "Daneben", type: "miss", court: true },
+  { id: "three-miss", name: "Dreier", short: "Daneben", type: "miss", court: true },
+  { id: "oreb", name: "Off. Rebound", type: "extra" },
+  { id: "dreb", name: "Def. Rebound", type: "extra" },
+  { id: "assist", name: "Assist", type: "extra" },
+  { id: "steal", name: "Steal", type: "extra" },
+  { id: "block", name: "Block", type: "extra" },
+  { id: "foul", name: "Foul", type: "extra" },
+];
+const byId = Object.fromEntries(actions.map(action => [action.id, action]));
+const get = id => document.getElementById(id);
+const form = get("start-game");
+const playerInput = get("player");
+const notice = get("notice");
+const feedback = get("feedback");
+const shotDialog = get("shot-dialog");
+const shotPicker = get("shot-picker");
+const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
+const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
+let state = initialState;
+let view;
+let reviewIndex;
+let pendingShot;
+let keyboardPosition;
+
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) state = JSON.parse(saved);
+} catch {
+  notice.textContent = "Gespeicherte Daten konnten nicht geladen werden.";
+}
+
+function save(next) {
+  state = next;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    notice.textContent = "";
+  } catch {
+    notice.textContent = "Der Browser konnte nicht speichern. Teile das Ergebnis, bevor du diese Seite schließt.";
+  }
+}
+
+function eventId(event) {
+  return typeof event === "string" ? event : event.id;
+}
+
+function actionLabel(id) {
+  // Ältere Spiele unterscheiden bei Rebounds noch nicht zwischen Angriff und Abwehr.
+  if (id === "rebound") return "Rebound (ohne Zuordnung)";
+  const { name, type } = byId[id];
+  if (type === "extra") return name;
+  return `${name} ${type === "hit" ? "getroffen" : "verfehlt"}`;
+}
+
+function summarize(game) {
+  const counts = Object.fromEntries([...actions.map(({ id }) => id), "rebound"].map(id => [id, 0]));
+  for (const event of game.events) counts[eventId(event)] += 1;
+  const points = counts.ft + 2 * counts.two + 3 * counts.three;
+  const shots = ["ft", "two", "three"].map(id => {
+    const hits = counts[id];
+    const attempts = hits + counts[`${id}-miss`];
+    return game.misses ? `${hits}/${attempts}` : String(hits);
+  });
+  const stats = [
+    ["Freiwürfe", shots[0]], ["Zweier", shots[1]], ["Dreier", shots[2]],
+    ["Off. Rebounds", counts.oreb], ["Def. Rebounds", counts.dreb], ["Assists", counts.assist],
+    ["Steals", counts.steal], ["Blocks", counts.block], ["Fouls", counts.foul],
+  ];
+  if (counts.rebound) stats.push(["Rebounds ohne Zuordnung", counts.rebound]);
+  const line = stats.map(([label, count]) => `${label}: ${count}`).join(" · ");
+  return { points, stats, line };
+}
+
+function show(nextView) {
+  if (shotDialog.open) shotDialog.close();
+  pendingShot = null;
+  view = nextView;
+  const reviewing = view === "review";
+  const gameView = view === "live" || reviewing;
+  get("setup").hidden = view !== "setup";
+  get("live").hidden = !gameView;
+  get("history").hidden = view !== "history";
+  get("show-history").hidden = view === "history" || reviewing;
+  feedback.textContent = "";
+  if (gameView) {
+    const game = reviewing ? state.games[reviewIndex] : state.active;
+    const gameDate = get("game-date");
+    gameDate.hidden = !reviewing;
+    gameDate.textContent = reviewing ? dateFormat.format(new Date(game.startedAt)) : "";
+    const playerName = get("live-player");
+    playerName.textContent = game.player;
+    playerName.title = game.player;
+    get("capture").hidden = reviewing;
+    get("review-back").hidden = !reviewing;
+    if (!reviewing) renderActions(game);
+    renderGame(game);
+  } else if (view === "history") {
+    renderHistory();
+  } else {
+    playerInput.value = state.lastPlayer;
+    form.elements.misses.checked = state.misses;
+  }
+}
+
+function renderActions(game) {
+  get("actions").replaceChildren(...actions
+    .filter(action => action.type !== "miss" || game.misses)
+    .map(action => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `action ${action.type}`;
+      button.dataset.action = action.id;
+      button.setAttribute("aria-label", actionLabel(action.id));
+      if (action.short) {
+        const value = document.createElement("strong");
+        value.textContent = action.short;
+        const label = document.createElement("span");
+        label.textContent = action.name;
+        button.append(value, label);
+      } else {
+        button.textContent = `+ ${action.name}`;
+      }
+      return button;
+    }));
+}
+
+function drawCourt(canvas, events, cursor) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = "#98734d";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, width - 2, height - 2);
+  ctx.strokeRect(168, 1, 164, 187);
+  const cornerAngle = Math.acos(220 / 225);
+  const cornerY = 52 + 225 * Math.sin(cornerAngle);
+  ctx.beginPath();
+  ctx.moveTo(470, 1);
+  ctx.lineTo(470, cornerY);
+  ctx.arc(250, 52, 225, cornerAngle, Math.PI - cornerAngle);
+  ctx.lineTo(30, 1);
+  ctx.moveTo(220, 37);
+  ctx.lineTo(280, 37);
+  ctx.stroke();
+  for (const [x, y, radius, start] of [
+    [250, 51, 8, 0], [250, 188, 58, 0], [250, height - 1, 58, Math.PI],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, start, 2 * Math.PI);
+    ctx.stroke();
+  }
+  for (const event of events) {
+    if (!event.position) continue;
+    const x = event.position.x * width;
+    const y = event.position.y * height;
+    ctx.beginPath();
+    if (byId[event.id].type === "hit") {
+      ctx.arc(x, y, 7, 0, 2 * Math.PI);
+      ctx.fillStyle = "#206d52";
+      ctx.fill();
+    } else {
+      ctx.moveTo(x - 6, y - 6);
+      ctx.lineTo(x + 6, y + 6);
+      ctx.moveTo(x + 6, y - 6);
+      ctx.lineTo(x - 6, y + 6);
+      ctx.strokeStyle = "#a22c29";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+  }
+  if (cursor) {
+    ctx.beginPath();
+    ctx.arc(cursor.x * width, cursor.y * height, 9, 0, 2 * Math.PI);
+    ctx.strokeStyle = "#5368bc";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+}
+
+function renderGame(game) {
+  const { points, stats } = summarize(game);
+  get("points").textContent = points;
+  get("undo").disabled = game.events.length === 0;
+  get("stats").replaceChildren(...stats.map(([label, count]) => {
+    const group = document.createElement("div");
+    const term = document.createElement("dt");
+    const value = document.createElement("dd");
+    term.textContent = label;
+    value.textContent = count;
+    group.append(term, value);
+    return group;
+  }));
+
+  const shots = game.events.filter(event => byId[eventId(event)]?.court);
+  const mapped = shots.filter(event => event.position);
+  const hits = mapped.filter(event => byId[event.id].type === "hit").length;
+  const summary = shots.length
+    ? `${mapped.length} von ${shots.length} Feldwürfen mit Position`
+    : "Hier erscheinen die Positionen deiner Zweier und Dreier.";
+  get("chart-summary").textContent = summary;
+  get("chart").setAttribute("aria-label", `Wurfkarte. ${summary} (${hits} Treffer, ${mapped.length - hits} Fehlwürfe).`);
+  drawCourt(get("chart"), mapped);
+
+  get("empty-log").hidden = game.events.length > 0;
+  get("log").replaceChildren(...game.events.map((event, index) => {
+    const row = document.createElement("li");
+    const detail = document.createElement("div");
+    const label = document.createElement("strong");
+    label.textContent = actionLabel(eventId(event));
+    detail.append(label);
+    if (typeof event !== "string" && event.at) {
+      const time = document.createElement("time");
+      time.dateTime = new Date(event.at).toISOString();
+      time.textContent = timeFormat.format(event.at);
+      detail.append(time);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "secondary";
+    remove.textContent = "Löschen";
+    remove.setAttribute("aria-label", `Eintrag ${index + 1} löschen: ${label.textContent}`);
+    remove.addEventListener("click", () => {
+      updateEvents(game.events.filter((_, position) => position !== index));
+      feedback.textContent = `${label.textContent} aus dem Log gelöscht.`;
+      const buttons = get("log").querySelectorAll("button");
+      const nearest = buttons[Math.min(game.events.length - 1 - index, buttons.length - 1)];
+      const fallback = view === "review" ? get("review-back") : get("actions").querySelector("button");
+      (nearest ?? fallback).focus({ preventScroll: true });
+    });
+    row.append(detail, remove);
+    return row;
+  }).reverse());
+}
+
+function updateEvents(events) {
+  if (view === "review") {
+    const games = state.games.map((game, index) => index === reviewIndex ? { ...game, events } : game);
+    save({ ...state, games });
+    renderGame(games[reviewIndex]);
+  } else {
+    const active = { ...state.active, events };
+    save({ ...state, active });
+    renderGame(active);
+  }
+}
+
+function record(id, position = null) {
+  if (view !== "live" || !state.active) return;
+  updateEvents([...state.active.events, { id, position, at: Date.now() }]);
+  feedback.textContent = `${actionLabel(id)} · erfasst`;
+  navigator.vibrate?.(25);
+}
+
+function renderHistory() {
+  const games = get("games");
+  games.replaceChildren();
+  get("back").textContent = state.active ? "Zum laufenden Spiel" : "Neues Spiel";
+  if (!state.games.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "Hier erscheinen deine abgeschlossenen Spiele.";
+    games.append(empty);
+  }
+  for (const [index, game] of state.games.entries()) {
+    const card = get("game-card").content.cloneNode(true);
+    const { points, line } = summarize(game);
+    card.querySelector("h2").textContent = game.player;
+    card.querySelector(".date").textContent = dateFormat.format(new Date(game.startedAt));
+    card.querySelector(".card-score").textContent = `${points} Pkt.`;
+    card.querySelector(".game-line").textContent = line;
+    card.querySelector(".review").addEventListener("click", () => {
+      reviewIndex = index;
+      show("review");
+    });
+    card.querySelector(".share").addEventListener("click", () => share(game));
+    games.append(card);
+  }
+}
+
+async function share(game) {
+  const { points, line } = summarize(game);
+  const text = [`${game.player} · ${dateFormat.format(new Date(game.startedAt))}`, `${points} Punkte`, line].join("\n");
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+    } else {
+      await navigator.clipboard.writeText(text);
+      notice.textContent = "Spielübersicht kopiert.";
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") notice.textContent = text;
+  }
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const player = playerInput.value.trim();
+  if (!player) {
+    playerInput.value = "";
+    playerInput.reportValidity();
+    return;
+  }
+  const misses = form.elements.misses.checked;
+  const active = { player, startedAt: Date.now(), misses, events: [] };
+  save({ ...state, active, lastPlayer: player, misses });
+  show("live");
+});
+
+get("actions").addEventListener("click", event => {
+  const id = event.target.closest("button")?.dataset.action;
+  if (!id || !state.active) return;
+  if (byId[id].court) {
+    pendingShot = id;
+    keyboardPosition = { x: .5, y: .5 };
+    get("shot-title").textContent = actionLabel(id);
+    drawCourt(shotPicker, state.active.events);
+    shotDialog.showModal();
+  } else {
+    record(id);
+  }
+});
+
+function finishShot(position) {
+  if (!shotDialog.open || !pendingShot) return;
+  const id = pendingShot;
+  pendingShot = null;
+  shotDialog.close();
+  record(id, position);
+}
+
+shotPicker.addEventListener("click", event => {
+  const rect = shotPicker.getBoundingClientRect();
+  finishShot({ x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height });
+});
+
+shotPicker.addEventListener("keydown", event => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    finishShot(keyboardPosition);
+    return;
+  }
+  const steps = { ArrowLeft: ["x", -.04], ArrowRight: ["x", .04], ArrowUp: ["y", -.04], ArrowDown: ["y", .04] };
+  if (!steps[event.key]) return;
+  event.preventDefault();
+  const [axis, step] = steps[event.key];
+  keyboardPosition[axis] = Math.max(.02, Math.min(.98, keyboardPosition[axis] + step));
+  drawCourt(shotPicker, state.active.events, keyboardPosition);
+});
+
+get("cancel-shot").addEventListener("click", () => shotDialog.close());
+get("skip-location").addEventListener("click", () => finishShot(null));
+
+get("undo").addEventListener("click", () => {
+  updateEvents(state.active.events.slice(0, -1));
+  feedback.textContent = "Letzte Aktion rückgängig gemacht.";
+});
+
+get("finish").addEventListener("click", () => {
+  save({ ...state, games: [state.active, ...state.games], active: null });
+  reviewIndex = 0;
+  show("review");
+});
+
+get("show-history").addEventListener("click", () => show("history"));
+get("review-back").addEventListener("click", () => show("history"));
+get("back").addEventListener("click", () => show(state.active ? "live" : "setup"));
+
+window.addEventListener("storage", event => {
+  if (event.key !== storageKey) return;
+  state = event.newValue ? JSON.parse(event.newValue) : initialState;
+  show(view === "history" || view === "review" ? "history" : state.active ? "live" : "setup");
+});
+
+show(state.active ? "live" : "setup");

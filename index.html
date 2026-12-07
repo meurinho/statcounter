@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f2eb">
+  <title>Statcounter · Basketball</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="brand-mark" aria-hidden="true">🏀</div>
+      <span>Statcounter</span>
+      <button id="show-history" class="secondary" type="button">Spielhistorie</button>
+    </header>
+
+    <section id="setup">
+      <div class="hero">
+        <p class="eyebrow">Basketball</p>
+        <h1>Ein Spieler.<br>Jede Aktion.</h1>
+      </div>
+      <form id="start-game">
+        <label for="player">Spielername</label>
+        <input id="player" name="player" required maxlength="40" placeholder="z. B. Alex" autocomplete="off">
+        <fieldset>
+          <legend>Welche Aktionen willst du erfassen?</legend>
+          <label class="choice"><input name="misses" type="checkbox" checked> Fehlwürfe für die Wurfquote</label>
+        </fieldset>
+        <button class="primary" type="submit">Spiel starten</button>
+      </form>
+    </section>
+
+    <section id="live" hidden>
+      <div class="scoreboard">
+        <div>
+          <p id="game-date" class="eyebrow" hidden></p>
+          <h1 id="live-player"></h1>
+        </div>
+        <div class="score"><strong id="points">0</strong><span>Punkte</span></div>
+      </div>
+      <div id="capture">
+        <div id="actions" aria-label="Aktionen erfassen"></div>
+        <div class="tools">
+          <button id="undo" class="secondary" type="button">↶ Rückgängig</button>
+          <button id="finish" class="secondary" type="button">Spiel beenden</button>
+        </div>
+      </div>
+      <button id="review-back" class="secondary" type="button" hidden>← Spielhistorie</button>
+      <p id="feedback" role="status"></p>
+      <section class="card game-section">
+        <h2>Aktuelle Statistiken</h2>
+        <dl id="stats" class="stats-grid"></dl>
+      </section>
+      <section class="card game-section">
+        <h2>Wurfkarte</h2>
+        <p id="chart-summary" class="chart-summary"></p>
+        <canvas id="chart" class="court" width="500" height="450" role="img"></canvas>
+        <p class="chart-key"><span class="hit-key">● Treffer</span> <span class="miss-key">× Fehlwurf</span></p>
+      </section>
+      <section class="card game-section">
+        <h2>Ereignislog</h2>
+        <p id="empty-log" class="chart-summary">Hier erscheinen deine erfassten Aktionen.</p>
+        <ol id="log" class="event-log" reversed></ol>
+      </section>
+    </section>
+
+    <section id="history" hidden>
+      <h1>Spielhistorie</h1>
+      <div id="games"></div>
+      <button id="back" class="primary" type="button"></button>
+    </section>
+    <p id="notice" role="status"></p>
+  </main>
+
+  <dialog id="shot-dialog" aria-labelledby="shot-title" aria-describedby="shot-help">
+    <h2 id="shot-title"></h2>
+    <p id="shot-help">Tippe auf die Position, von der der Wurf kam.</p>
+    <canvas id="shot-picker" class="court" width="500" height="450" tabindex="0"
+      aria-label="Wurfposition. Pfeiltasten zum Verschieben, Enter zum Speichern."></canvas>
+    <div class="tools">
+      <button id="cancel-shot" class="secondary" type="button">Abbrechen</button>
+      <button id="skip-location" class="secondary" type="button">Ohne Position erfassen</button>
+    </div>
+  </dialog>
+
+  <template id="game-card">
+    <article class="card">
+      <div class="card-head">
+        <div><p class="date eyebrow"></p><h2></h2></div>
+        <strong class="card-score"></strong>
+      </div>
+      <p class="game-line"></p>
+      <div class="card-actions">
+        <button class="secondary review" type="button">Details</button>
+        <button class="secondary share" type="button">Teilen</button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

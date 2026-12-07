@@ -1,0 +1,76 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #24211d;
+  background: #f5f2eb;
+  --ink: #24211d;
+  --paper: #fffcf6;
+  --orange: #f9a066;
+  --line: #ded8ce;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { width: min(100%, 34rem); margin: auto; padding: .5rem 1rem 2rem; }
+.masthead { display: flex; align-items: center; gap: .45rem; min-height: 2.25rem; margin-bottom: .5rem; font-size: .9rem; font-weight: 800; }
+.masthead button { margin-left: auto; min-height: 2.25rem; padding: .2rem .55rem; font-size: .78rem; }
+.brand-mark { display: grid; place-items: center; background: var(--ink); border-radius: .45rem; width: 1.5rem; height: 1.5rem; }
+.hero { border-radius: 1.1rem; color: var(--paper); padding: 1.25rem; margin-bottom: 1rem; background: radial-gradient(ellipse at 100% 100%, #703c25, transparent 70%), var(--ink); }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.7rem, 8vw, 2.75rem); line-height: 1.02; letter-spacing: -.055em; overflow-wrap: anywhere; }
+h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-bottom: .45rem; }
+.hero .eyebrow, .scoreboard .eyebrow { color: var(--orange); }
+form, .card { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: 1rem; }
+form > label, legend { font-weight: 750; }
+input, button { font: inherit; }
+input[type="text"], input:not([type]) { display: block; width: 100%; padding: .8rem; margin: .4rem 0 1rem; border: 1px solid var(--line); border-radius: .55rem; background: white; }
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { padding: 0; margin-bottom: .35rem; }
+.choice { display: flex; align-items: center; gap: .45rem; min-height: 2.55rem; }
+.choice input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--ink); }
+button { min-height: 2.75rem; border-radius: .65rem; padding: .55rem .75rem; font-size: .9rem; font-weight: 750; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 3px solid #5368bc; outline-offset: 3px; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .43; cursor: default; }
+.primary { width: 100%; min-height: 3.2rem; background: var(--orange); border: 1px solid #d87f49; }
+.secondary { background: var(--paper); border: 1px solid var(--line); }
+.scoreboard { display: flex; align-items: center; justify-content: space-between; gap: .65rem; min-height: 2.75rem; padding: .4rem .7rem; margin-bottom: .5rem; border-radius: .65rem; background: var(--ink); color: var(--paper); }
+.scoreboard > div:first-child { min-width: 0; }
+.scoreboard .eyebrow { margin-bottom: .15rem; }
+.scoreboard h1 { font-size: 1rem; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score { display: flex; align-items: baseline; gap: .3rem; flex-shrink: 0; }
+.score strong { font-size: 1.45rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--orange); }
+.score span { font-size: .75rem; }
+#actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.action { display: grid; justify-items: center; align-content: center; padding: .35rem .15rem; min-height: 4.25rem; background: var(--paper); border: 1px solid var(--line); }
+.action.hit { background: var(--orange); border-color: #d87f49; }
+.action strong { font-size: 1.25rem; line-height: 1.12; }
+.action span { font-size: .73rem; }
+.action.extra { min-height: 3.15rem; font-size: .83rem; }
+.tools { display: flex; justify-content: space-between; gap: .5rem; margin: .85rem 0 .45rem; }
+#feedback, #notice { min-height: 1.5rem; font-size: .85rem; color: #5b5146; margin-top: .45rem; }
+#games { display: grid; gap: .65rem; margin: .85rem 0; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.card-score { font-size: 1.15rem; white-space: nowrap; }
+.game-line { margin: .65rem 0; }
+.card-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.game-section { margin-bottom: .75rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: .7rem 0 0; }
+.stats-grid div { display: flex; flex-direction: column-reverse; gap: .2rem; background: #f5f2eb; border-radius: .55rem; padding: .5rem .3rem; text-align: center; }
+.stats-grid dt { font-size: .74rem; }
+.stats-grid dd { margin: 0; font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.court { display: block; width: 100%; height: auto; border-radius: .4rem; background: #f2d5a5; }
+.chart-summary { margin: .45rem 0 .6rem; font-size: .85rem; color: #5b5146; }
+.chart-key { display: flex; gap: .9rem; margin-top: .55rem; font-size: .8rem; font-weight: 750; }
+.hit-key { color: #206d52; }
+.miss-key { color: #a22c29; }
+.event-log { list-style: none; padding: 0; margin: .4rem 0 0; }
+.event-log li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .4rem 0; }
+.event-log li + li { border-top: 1px solid var(--line); }
+.event-log time { display: block; font-size: .75rem; color: #5b5146; }
+dialog { box-sizing: border-box; width: min(calc(100% - 1.5rem), 27rem); max-height: calc(100dvh - 1.5rem); padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(36 33 29 / 65%); }
+dialog p { margin: .4rem 0 .65rem; }
+#shot-picker { cursor: crosshair; touch-action: manipulation; }
+#shot-picker:focus-visible { outline: 3px solid #5368bc; outline-offset: 3px; }

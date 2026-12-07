@@ -33,19 +33,20 @@
     </section>
 
     <section id="live" hidden>
+      <div id="undo-banner" hidden>
+        <p id="undo-message"></p>
+        <button id="undo" class="secondary" type="button">Rückgängig</button>
+      </div>
       <div class="scoreboard">
         <div>
           <p id="game-date" class="eyebrow" hidden></p>
           <h1 id="live-player"></h1>
         </div>
         <div class="score"><strong id="points">0</strong><span>Punkte</span></div>
+        <button id="finish" class="secondary" type="button">Spiel beenden</button>
       </div>
       <div id="capture">
         <div id="actions" aria-label="Aktionen erfassen"></div>
-        <div class="tools">
-          <button id="undo" class="secondary" type="button">↶ Rückgängig</button>
-          <button id="finish" class="secondary" type="button">Spiel beenden</button>
-        </div>
         <section id="recent-actions" class="card" hidden>
           <h2>Letzte Aktionen</h2>
           <ol id="recent-log" class="event-log" reversed></ol>

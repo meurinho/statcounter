@@ -39,17 +39,40 @@ button:disabled { opacity: .43; cursor: default; }
 .scoreboard > div:first-child { min-width: 0; }
 .scoreboard .eyebrow { margin-bottom: .15rem; }
 .scoreboard h1 { font-size: 1rem; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scoreboard #finish { flex-shrink: 0; padding-inline: .5rem; font-size: .78rem; }
 .score { display: flex; align-items: baseline; gap: .3rem; flex-shrink: 0; }
 .score strong { font-size: 1.45rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--orange); }
 .score span { font-size: .75rem; }
 #actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+#recent-actions { margin-top: .75rem; }
 .action { display: grid; justify-items: center; align-content: center; padding: .35rem .15rem; min-height: 4.25rem; background: var(--paper); border: 1px solid var(--line); }
 .action.hit { background: var(--orange); border-color: #d87f49; }
 .action strong { font-size: 1.25rem; line-height: 1.12; }
 .action span { font-size: .73rem; }
 .action.extra { min-height: 3.15rem; font-size: .83rem; }
 .tools { display: flex; justify-content: space-between; gap: .5rem; margin: .85rem 0 .45rem; }
-#feedback, #notice { min-height: 1.5rem; font-size: .85rem; color: #5b5146; margin-top: .45rem; }
+#undo-banner {
+  position: fixed;
+  z-index: 1;
+  top: max(.5rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 2rem), 32rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .35rem .5rem .35rem .75rem;
+  border-radius: .75rem;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 .25rem .75rem rgb(36 33 29 / 25%);
+  font-size: .85rem;
+}
+#undo-banner button { flex-shrink: 0; }
+#feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#notice { min-height: 1.5rem; font-size: .85rem; color: #5b5146; margin-top: .45rem; }
+.game-section:first-of-type { margin-top: .75rem; }
 #games { display: grid; gap: .65rem; margin: .85rem 0; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .card-score { font-size: 1.15rem; white-space: nowrap; }

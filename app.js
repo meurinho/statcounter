@@ -20,8 +20,12 @@ const form = get("start-game");
 const playerInput = get("player");
 const notice = get("notice");
 const feedback = get("feedback");
+const undoBanner = get("undo-banner");
+const undoButton = get("undo");
 const shotDialog = get("shot-dialog");
 const shotPicker = get("shot-picker");
+const cancelShot = get("cancel-shot");
+const skipLocation = get("skip-location");
 const finishDialog = get("finish-dialog");
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
@@ -30,6 +34,9 @@ let view;
 let reviewIndex;
 let pendingShot;
 let keyboardPosition;
+let shotCloseTimer;
+let undoEvents;
+let undoTimer;
 
 try {
   const saved = localStorage.getItem(storageKey);
@@ -80,9 +87,9 @@ function summarize(game) {
 }
 
 function show(nextView) {
-  if (shotDialog.open) shotDialog.close();
+  clearUndo();
+  closeShot();
   if (finishDialog.open) finishDialog.close();
-  pendingShot = null;
   view = nextView;
   const reviewing = view === "review";
   const gameView = view === "live" || reviewing;
@@ -100,6 +107,7 @@ function show(nextView) {
     playerName.textContent = game.player;
     playerName.title = game.player;
     get("capture").hidden = reviewing;
+    get("finish").hidden = reviewing;
     get("review-back").hidden = !reviewing;
     if (!reviewing) renderActions(game);
     renderGame(game);
@@ -189,7 +197,6 @@ function drawCourt(canvas, events, cursor) {
 function renderGame(game) {
   const { points, stats } = summarize(game);
   get("points").textContent = points;
-  get("undo").disabled = game.events.length === 0;
   get("stats").replaceChildren(...stats.map(([label, count]) => {
     const group = document.createElement("div");
     const term = document.createElement("dt");
@@ -239,7 +246,7 @@ function renderEventLog(list, events, start = 0) {
     remove.setAttribute("aria-label", `Eintrag ${index + 1} löschen: ${label.textContent}`);
     remove.addEventListener("click", () => {
       updateEvents(events.filter((_, position) => position !== index));
-      feedback.textContent = `${label.textContent} gelöscht.`;
+      offerUndo(events, `${label.textContent} gelöscht.`);
       const buttons = list.querySelectorAll("button");
       const nearest = buttons[Math.min(events.length - 1 - index, buttons.length - 1)];
       const fallback = view === "review" ? get("review-back") : get("actions").querySelector("button");
@@ -264,9 +271,40 @@ function updateEvents(events) {
 
 function record(id, position = null) {
   if (view !== "live" || !state.active) return;
-  updateEvents([...state.active.events, { id, position, at: Date.now() }]);
-  feedback.textContent = `${actionLabel(id)} · erfasst`;
+  const events = state.active.events;
+  updateEvents([...events, { id, position, at: Date.now() }]);
+  const message = `${actionLabel(id)} · erfasst`;
+  if (position) {
+    clearUndo();
+    cancelShot.disabled = skipLocation.disabled = true;
+    drawCourt(shotPicker, state.active.events);
+    shotCloseTimer = setTimeout(() => {
+      closeShot();
+      offerUndo(events, message);
+    }, 1000);
+  } else {
+    offerUndo(events, message);
+  }
   navigator.vibrate?.(25);
+}
+
+function offerUndo(events, message) {
+  clearTimeout(undoTimer);
+  undoEvents = events;
+  get("undo-message").textContent = message;
+  undoBanner.hidden = false;
+  feedback.textContent = message;
+  undoTimer = setTimeout(clearUndo, 3000);
+}
+
+function clearUndo() {
+  clearTimeout(undoTimer);
+  undoEvents = null;
+  if (document.activeElement === undoButton) {
+    const fallback = view === "review" ? get("review-back") : get("actions").querySelector("button");
+    fallback?.focus({ preventScroll: true });
+  }
+  undoBanner.hidden = true;
 }
 
 function renderHistory() {
@@ -341,8 +379,15 @@ function finishShot(position) {
   if (!shotDialog.open || !pendingShot) return;
   const id = pendingShot;
   pendingShot = null;
-  shotDialog.close();
+  if (!position) closeShot();
   record(id, position);
+}
+
+function closeShot() {
+  clearTimeout(shotCloseTimer);
+  pendingShot = null;
+  cancelShot.disabled = skipLocation.disabled = false;
+  if (shotDialog.open) shotDialog.close();
 }
 
 shotPicker.addEventListener("click", event => {
@@ -351,6 +396,7 @@ shotPicker.addEventListener("click", event => {
 });
 
 shotPicker.addEventListener("keydown", event => {
+  if (!pendingShot) return;
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     finishShot(keyboardPosition);
@@ -364,11 +410,17 @@ shotPicker.addEventListener("keydown", event => {
   drawCourt(shotPicker, state.active.events, keyboardPosition);
 });
 
-get("cancel-shot").addEventListener("click", () => shotDialog.close());
-get("skip-location").addEventListener("click", () => finishShot(null));
+shotDialog.addEventListener("cancel", event => {
+  event.preventDefault();
+  if (pendingShot) closeShot();
+});
+cancelShot.addEventListener("click", closeShot);
+skipLocation.addEventListener("click", () => finishShot(null));
 
-get("undo").addEventListener("click", () => {
-  updateEvents(state.active.events.slice(0, -1));
+undoButton.addEventListener("click", () => {
+  if (!undoEvents) return;
+  updateEvents(undoEvents);
+  clearUndo();
   feedback.textContent = "Letzte Aktion rückgängig gemacht.";
 });
 

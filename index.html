@@ -46,6 +46,10 @@
           <button id="undo" class="secondary" type="button">↶ Rückgängig</button>
           <button id="finish" class="secondary" type="button">Spiel beenden</button>
         </div>
+        <section id="recent-actions" class="card" hidden>
+          <h2>Letzte Aktionen</h2>
+          <ol id="recent-log" class="event-log" reversed></ol>
+        </section>
       </div>
       <button id="review-back" class="secondary" type="button" hidden>← Spielhistorie</button>
       <p id="feedback" role="status"></p>
@@ -82,6 +86,15 @@
     <div class="tools">
       <button id="cancel-shot" class="secondary" type="button">Abbrechen</button>
       <button id="skip-location" class="secondary" type="button">Ohne Position erfassen</button>
+    </div>
+  </dialog>
+
+  <dialog id="finish-dialog" aria-labelledby="finish-title" aria-describedby="finish-help">
+    <h2 id="finish-title">Spiel beenden?</h2>
+    <p id="finish-help">Das Spiel wird in der Spielhistorie gespeichert.</p>
+    <div class="tools">
+      <button id="resume-game" class="secondary" type="button" autofocus>Weiterspielen</button>
+      <button id="confirm-finish" class="primary" type="button">Spiel beenden</button>
     </div>
   </dialog>
 

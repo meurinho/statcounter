@@ -22,6 +22,7 @@ const notice = get("notice");
 const feedback = get("feedback");
 const shotDialog = get("shot-dialog");
 const shotPicker = get("shot-picker");
+const finishDialog = get("finish-dialog");
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
 let state = initialState;
@@ -80,6 +81,7 @@ function summarize(game) {
 
 function show(nextView) {
   if (shotDialog.open) shotDialog.close();
+  if (finishDialog.open) finishDialog.close();
   pendingShot = null;
   view = nextView;
   const reviewing = view === "review";
@@ -209,7 +211,16 @@ function renderGame(game) {
   drawCourt(get("chart"), mapped);
 
   get("empty-log").hidden = game.events.length > 0;
-  get("log").replaceChildren(...game.events.map((event, index) => {
+  renderEventLog(get("log"), game.events);
+  if (view === "live") {
+    get("recent-actions").hidden = game.events.length === 0;
+    renderEventLog(get("recent-log"), game.events, Math.max(0, game.events.length - 3));
+  }
+}
+
+function renderEventLog(list, events, start = 0) {
+  list.replaceChildren(...events.slice(start).map((event, offset) => {
+    const index = start + offset;
     const row = document.createElement("li");
     const detail = document.createElement("div");
     const label = document.createElement("strong");
@@ -227,10 +238,10 @@ function renderGame(game) {
     remove.textContent = "Löschen";
     remove.setAttribute("aria-label", `Eintrag ${index + 1} löschen: ${label.textContent}`);
     remove.addEventListener("click", () => {
-      updateEvents(game.events.filter((_, position) => position !== index));
-      feedback.textContent = `${label.textContent} aus dem Log gelöscht.`;
-      const buttons = get("log").querySelectorAll("button");
-      const nearest = buttons[Math.min(game.events.length - 1 - index, buttons.length - 1)];
+      updateEvents(events.filter((_, position) => position !== index));
+      feedback.textContent = `${label.textContent} gelöscht.`;
+      const buttons = list.querySelectorAll("button");
+      const nearest = buttons[Math.min(events.length - 1 - index, buttons.length - 1)];
       const fallback = view === "review" ? get("review-back") : get("actions").querySelector("button");
       (nearest ?? fallback).focus({ preventScroll: true });
     });
@@ -362,9 +373,17 @@ get("undo").addEventListener("click", () => {
 });
 
 get("finish").addEventListener("click", () => {
+  finishDialog.showModal();
+});
+
+get("resume-game").addEventListener("click", () => finishDialog.close());
+
+get("confirm-finish").addEventListener("click", () => {
+  if (!finishDialog.open || view !== "live" || !state.active) return;
   save({ ...state, games: [state.active, ...state.games], active: null });
   reviewIndex = 0;
   show("review");
+  get("review-back").focus();
 });
 
 get("show-history").addEventListener("click", () => show("history"));

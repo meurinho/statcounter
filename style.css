@@ -72,5 +72,12 @@ button:disabled { opacity: .43; cursor: default; }
 dialog { box-sizing: border-box; width: min(calc(100% - 1.5rem), 27rem); max-height: calc(100dvh - 1.5rem); padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: rgb(36 33 29 / 65%); }
 dialog p { margin: .4rem 0 .65rem; }
+dialog .tools { margin: .55rem 0 0; }
+#confirm-finish { width: auto; min-height: 2.75rem; }
 #shot-picker { cursor: crosshair; touch-action: manipulation; }
 #shot-picker:focus-visible { outline: 3px solid #5368bc; outline-offset: 3px; }
+
+@media (orientation: landscape) {
+  #shot-dialog { padding: .65rem .85rem; }
+  #shot-picker { width: min(100%, 60dvh); margin-inline: auto; }
+}

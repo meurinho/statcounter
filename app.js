@@ -29,6 +29,7 @@ const skipLocation = get("skip-location");
 const finishDialog = get("finish-dialog");
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
+const percentFormat = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
 let state = initialState;
 let view;
 let reviewIndex;
@@ -71,18 +72,24 @@ function summarize(game) {
   const counts = Object.fromEntries([...actions.map(({ id }) => id), "rebound"].map(id => [id, 0]));
   for (const event of game.events) counts[eventId(event)] += 1;
   const points = counts.ft + 2 * counts.two + 3 * counts.three;
-  const shots = ["ft", "two", "three"].map(id => {
-    const hits = counts[id];
-    const attempts = hits + counts[`${id}-miss`];
-    return game.misses ? `${hits}/${attempts}` : String(hits);
+  const shots = [
+    ["Freiwürfe", counts.ft, counts["ft-miss"]],
+    ["Zweier", counts.two, counts["two-miss"]],
+    ["Dreier", counts.three, counts["three-miss"]],
+    ["Feldwürfe", counts.two + counts.three, counts["two-miss"] + counts["three-miss"]],
+  ].map(([label, hits, misses]) => {
+    const attempts = hits + misses;
+    const result = game.misses ? `${hits}/${attempts}` : hits;
+    const rate = game.misses && attempts > 0 ? percentFormat.format(hits / attempts) : "";
+    return [label, result, rate];
   });
   const stats = [
-    ["Freiwürfe", shots[0]], ["Zweier", shots[1]], ["Dreier", shots[2]],
+    ...shots,
     ["Off. Rebounds", counts.oreb], ["Def. Rebounds", counts.dreb], ["Assists", counts.assist],
     ["Steals", counts.steal], ["Blocks", counts.block], ["Fouls", counts.foul],
   ];
   if (counts.rebound) stats.push(["Rebounds ohne Zuordnung", counts.rebound]);
-  const line = stats.map(([label, count]) => `${label}: ${count}`).join(" · ");
+  const line = stats.map(([label, count, rate]) => `${label}: ${count}${rate ? ` (${rate})` : ""}`).join(" · ");
   return { points, stats, line };
 }
 
@@ -108,7 +115,7 @@ function show(nextView) {
     playerName.title = game.player;
     get("capture").hidden = reviewing;
     get("finish").hidden = reviewing;
-    get("review-back").hidden = !reviewing;
+    get("game-tools").hidden = !reviewing;
     if (!reviewing) renderActions(game);
     renderGame(game);
   } else if (view === "history") {
@@ -197,18 +204,27 @@ function drawCourt(canvas, events, cursor) {
 function renderGame(game) {
   const { points, stats } = summarize(game);
   get("points").textContent = points;
-  get("stats").replaceChildren(...stats.map(([label, count]) => {
+  get("point-label").textContent = points === 1 ? "Punkt" : "Punkte";
+  get("stats").replaceChildren(...stats.map(([label, count, rate]) => {
     const group = document.createElement("div");
     const term = document.createElement("dt");
     const value = document.createElement("dd");
     term.textContent = label;
     value.textContent = count;
+    if (rate) {
+      const percent = document.createElement("span");
+      percent.className = "stat-rate";
+      percent.textContent = rate;
+      value.append(" ", percent);
+    }
     group.append(term, value);
     return group;
   }));
+  get("shot-rates-note").hidden = game.misses;
 
   const shots = game.events.filter(event => byId[eventId(event)]?.court);
   const mapped = shots.filter(event => event.position);
+  get("log-coordinates").hidden = mapped.length === 0;
   const hits = mapped.filter(event => byId[event.id].type === "hit").length;
   const summary = shots.length
     ? `${mapped.length} von ${shots.length} Feldwürfen mit Position`
@@ -231,8 +247,17 @@ function renderEventLog(list, events, start = 0) {
     const row = document.createElement("li");
     const detail = document.createElement("div");
     const label = document.createElement("strong");
-    label.textContent = actionLabel(eventId(event));
+    const id = eventId(event);
+    label.textContent = actionLabel(id);
     detail.append(label);
+    if (list.id === "log" && byId[id]?.court) {
+      const position = document.createElement("span");
+      position.className = "print-only log-position";
+      position.textContent = event.position
+        ? `x ${percentFormat.format(event.position.x)}, y ${percentFormat.format(event.position.y)}`
+        : "Ohne Position";
+      detail.append(position);
+    }
     if (typeof event !== "string" && event.at) {
       const time = document.createElement("time");
       time.dateTime = new Date(event.at).toISOString();
@@ -441,6 +466,10 @@ get("confirm-finish").addEventListener("click", () => {
 get("show-history").addEventListener("click", () => show("history"));
 get("review-back").addEventListener("click", () => show("history"));
 get("back").addEventListener("click", () => show(state.active ? "live" : "setup"));
+
+get("export-game").addEventListener("click", () => {
+  if (view === "review") window.print();
+});
 
 window.addEventListener("storage", event => {
   if (event.key !== storageKey) return;

@@ -39,10 +39,11 @@
       </div>
       <div class="scoreboard">
         <div>
+          <p class="print-only eyebrow">Statcounter · Spielbericht</p>
           <p id="game-date" class="eyebrow" hidden></p>
           <h1 id="live-player"></h1>
         </div>
-        <div class="score"><strong id="points">0</strong><span>Punkte</span></div>
+        <div class="score"><strong id="points">0</strong><span id="point-label">Punkte</span></div>
         <button id="finish" class="secondary" type="button">Spiel beenden</button>
       </div>
       <div id="capture">
@@ -52,13 +53,17 @@
           <ol id="recent-log" class="event-log" reversed></ol>
         </section>
       </div>
-      <button id="review-back" class="secondary" type="button" hidden>← Spielhistorie</button>
+      <div id="game-tools" class="game-tools" hidden>
+        <button id="review-back" class="secondary" type="button">← Spielhistorie</button>
+        <button id="export-game" class="secondary" type="button">PDF / Drucken</button>
+      </div>
       <p id="feedback" role="status"></p>
-      <section class="card game-section">
-        <h2>Aktuelle Statistiken</h2>
+      <section class="card game-section print-together">
+        <h2>Statistiken</h2>
         <dl id="stats" class="stats-grid"></dl>
+        <p id="shot-rates-note" class="chart-summary" hidden>Für dieses Spiel wurden keine Fehlwürfe erfasst.</p>
       </section>
-      <section class="card game-section">
+      <section class="card game-section print-together">
         <h2>Wurfkarte</h2>
         <p id="chart-summary" class="chart-summary"></p>
         <canvas id="chart" class="court" width="500" height="450" role="img"></canvas>
@@ -66,6 +71,7 @@
       </section>
       <section class="card game-section">
         <h2>Ereignislog</h2>
+        <p id="log-coordinates" class="print-only chart-summary" hidden>Wurfpositionen auf der Karte in Prozent, x von links und y von oben.</p>
         <p id="empty-log" class="chart-summary">Hier erscheinen deine erfassten Aktionen.</p>
         <ol id="log" class="event-log" reversed></ol>
       </section>

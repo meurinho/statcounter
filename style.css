@@ -103,6 +103,7 @@ dialog p { margin: .4rem 0 .65rem; }
 dialog .tools { margin: .55rem 0 0; }
 #confirm-finish { width: auto; min-height: 2.75rem; }
 #shot-picker { cursor: crosshair; touch-action: manipulation; }
+#shot-help.invalid-zone { color: #a22c29; font-weight: 750; }
 #shot-picker:focus-visible { outline: 3px solid #5368bc; outline-offset: 3px; }
 
 @media (orientation: landscape) {

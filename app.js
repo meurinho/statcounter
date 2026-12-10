@@ -2,11 +2,11 @@ const storageKey = "statcounter.v1";
 const initialState = { active: null, games: [], lastPlayer: "", misses: true };
 const actions = [
   { id: "ft", name: "Freiwurf", short: "+1", points: 1, type: "hit" },
-  { id: "two", name: "Zweier", short: "+2", points: 2, type: "hit", court: true },
-  { id: "three", name: "Dreier", short: "+3", points: 3, type: "hit", court: true },
+  { id: "two", name: "Zweier", short: "+2", points: 2, type: "hit", fieldGoalValue: 2 },
+  { id: "three", name: "Dreier", short: "+3", points: 3, type: "hit", fieldGoalValue: 3 },
   { id: "ft-miss", name: "Freiwurf", short: "Daneben", type: "miss" },
-  { id: "two-miss", name: "Zweier", short: "Daneben", type: "miss", court: true },
-  { id: "three-miss", name: "Dreier", short: "Daneben", type: "miss", court: true },
+  { id: "two-miss", name: "Zweier", short: "Daneben", type: "miss", fieldGoalValue: 2 },
+  { id: "three-miss", name: "Dreier", short: "Daneben", type: "miss", fieldGoalValue: 3 },
   { id: "oreb", name: "Off. Rebound", type: "extra" },
   { id: "dreb", name: "Def. Rebound", type: "extra" },
   { id: "assist", name: "Assist", type: "extra" },
@@ -24,12 +24,16 @@ const undoBanner = get("undo-banner");
 const undoButton = get("undo");
 const shotDialog = get("shot-dialog");
 const shotPicker = get("shot-picker");
+const shotHelp = get("shot-help");
 const cancelShot = get("cancel-shot");
 const skipLocation = get("skip-location");
 const finishDialog = get("finish-dialog");
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
 const percentFormat = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
+const threePointLine = { centerX: 250, centerY: 52, radius: 225, cornerOffset: 220, width: 2 };
+const threePointCornerAngle = Math.acos(threePointLine.cornerOffset / threePointLine.radius);
+const threePointCornerY = threePointLine.centerY + threePointLine.radius * Math.sin(threePointCornerAngle);
 let state = initialState;
 let view;
 let reviewIndex;
@@ -153,16 +157,15 @@ function drawCourt(canvas, events, cursor) {
   const { width, height } = canvas;
   ctx.clearRect(0, 0, width, height);
   ctx.strokeStyle = "#98734d";
-  ctx.lineWidth = 2;
+  const { centerX, centerY, radius, cornerOffset, width: lineWidth } = threePointLine;
+  ctx.lineWidth = lineWidth;
   ctx.strokeRect(1, 1, width - 2, height - 2);
   ctx.strokeRect(168, 1, 164, 187);
-  const cornerAngle = Math.acos(220 / 225);
-  const cornerY = 52 + 225 * Math.sin(cornerAngle);
   ctx.beginPath();
-  ctx.moveTo(470, 1);
-  ctx.lineTo(470, cornerY);
-  ctx.arc(250, 52, 225, cornerAngle, Math.PI - cornerAngle);
-  ctx.lineTo(30, 1);
+  ctx.moveTo(centerX + cornerOffset, 1);
+  ctx.lineTo(centerX + cornerOffset, threePointCornerY);
+  ctx.arc(centerX, centerY, radius, threePointCornerAngle, Math.PI - threePointCornerAngle);
+  ctx.lineTo(centerX - cornerOffset, 1);
   ctx.moveTo(220, 37);
   ctx.lineTo(280, 37);
   ctx.stroke();
@@ -222,7 +225,7 @@ function renderGame(game) {
   }));
   get("shot-rates-note").hidden = game.misses;
 
-  const shots = game.events.filter(event => byId[eventId(event)]?.court);
+  const shots = game.events.filter(event => byId[eventId(event)]?.fieldGoalValue);
   const mapped = shots.filter(event => event.position);
   get("log-coordinates").hidden = mapped.length === 0;
   const hits = mapped.filter(event => byId[event.id].type === "hit").length;
@@ -250,7 +253,7 @@ function renderEventLog(list, events, start = 0) {
     const id = eventId(event);
     label.textContent = actionLabel(id);
     detail.append(label);
-    if (list.id === "log" && byId[id]?.court) {
+    if (list.id === "log" && byId[id]?.fieldGoalValue) {
       const position = document.createElement("span");
       position.className = "print-only log-position";
       position.textContent = event.position
@@ -389,10 +392,15 @@ form.addEventListener("submit", event => {
 get("actions").addEventListener("click", event => {
   const id = event.target.closest("button")?.dataset.action;
   if (!id || !state.active) return;
-  if (byId[id].court) {
+  const { fieldGoalValue } = byId[id];
+  if (fieldGoalValue) {
     pendingShot = id;
-    keyboardPosition = { x: .5, y: .5 };
+    keyboardPosition = { x: .5, y: fieldGoalValue === 3 ? .75 : .5 };
     get("shot-title").textContent = actionLabel(id);
+    shotHelp.textContent = fieldGoalValue === 3
+      ? "Tippe außerhalb der Dreierlinie."
+      : "Tippe in die Zweierzone oder auf die Linie.";
+    shotHelp.classList.remove("invalid-zone");
     drawCourt(shotPicker, state.active.events);
     shotDialog.showModal();
   } else {
@@ -400,9 +408,28 @@ get("actions").addEventListener("click", event => {
   }
 });
 
+function fieldGoalValueAt(position) {
+  const { centerX, centerY, radius, cornerOffset, width } = threePointLine;
+  const x = position.x * shotPicker.width;
+  const y = position.y * shotPicker.height;
+  const distanceFromCenter = Math.abs(x - centerX);
+  const distanceFromLine = y <= threePointCornerY
+    ? distanceFromCenter - cornerOffset
+    : Math.hypot(distanceFromCenter, y - centerY) - radius;
+  return distanceFromLine > width / 2 ? 3 : 2;
+}
+
 function finishShot(position) {
   if (!shotDialog.open || !pendingShot) return;
   const id = pendingShot;
+  const { fieldGoalValue } = byId[id];
+  if (position && fieldGoalValueAt(position) !== fieldGoalValue) {
+    shotHelp.textContent = fieldGoalValue === 3
+      ? "Das ist die Zweierzone. Tippe hinter die Linie."
+      : "Das ist die Dreierzone. Tippe näher zum Korb oder auf die Linie.";
+    shotHelp.classList.add("invalid-zone");
+    return;
+  }
   pendingShot = null;
   if (!position) closeShot();
   record(id, position);
